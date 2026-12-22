@@ -6,7 +6,7 @@ The flow: a VPS with CloudPanel and pm2, and tag-driven releases. This site is s
 
 You do every server and GitHub-settings step yourself. Agent sessions never connect to the VPS; they change the code, the scripts and this guide, and they release (push a tag, which deploys) through the `release` and `deploy` skills in `.agents/skills/`.
 
-> **Status:** the code is on GitHub (<https://github.com/ultrafastwork/wsv-website>). The server is not set up yet; the live site will be <https://wsv.ultrafast.work>. `<site-user>` and `<vps>` below stay placeholders: this repository is public, so the real values are not written here.
+> **Status:** the code is on GitHub (<https://github.com/ultrafastwork/wsv-website>). The site is live at <https://wsv.ultrafast.work>; the first deploy was `v0.1.0` on 2026-12-22. `<site-user>` and `<vps>` below stay placeholders: this repository is public, so the real values are not written here.
 
 **Contents**
 
