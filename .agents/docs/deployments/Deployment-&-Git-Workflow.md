@@ -6,7 +6,7 @@ The flow: a VPS with CloudPanel and pm2, and tag-driven releases. This site is s
 
 You do every server and GitHub-settings step yourself. Agent sessions never connect to the VPS; they change the code, the scripts and this guide, and they release (push a tag, which deploys) through the `release` and `deploy` skills in `.agents/skills/`.
 
-> **Status:** nothing is set up yet. The domain is not chosen, and the GitHub repository `ultrafastwork/wsv-website` is assumed. Replace `<domain>` below with the real one. If the repository gets another name, change it in `.github/workflows/deploy.yml` too.
+> **Status:** the code is on GitHub (<https://github.com/ultrafastwork/wsv-website>). The server is not set up yet; the live site will be <https://wsv.ultrafast.work>. `<site-user>` and `<vps>` below stay placeholders: this repository is public, so the real values are not written here.
 
 **Contents**
 
@@ -36,20 +36,20 @@ You do every server and GitHub-settings step yourself. Agent sessions never conn
 
 | Component       | Setup                                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------------------- |
-| Server panel    | CloudPanel v2, a Node.js site for `<domain>`, app port **7813**                                       |
+| Server panel    | CloudPanel v2, a Node.js site for `wsv.ultrafast.work`, app port **7813**                                       |
 | App             | Solid 2 start mode, `dist/server/node.js` started by [`server.js`](../../../server.js) on `127.0.0.1:7813` |
 | Node on the VPS | **nvm**, version pinned in the workflow (`NODE_VERSION`, 26.15.1)                                     |
 | Process manager | pm2, one process `wsv-website` from [`ecosystem.config.cjs`](../../../ecosystem.config.cjs)           |
 | Package manager | pnpm (version from `packageManager` in `package.json`)                                                |
 
 ```
-HTTPS ──> CloudPanel nginx ──> 127.0.0.1:7813 ──> pm2 "wsv-website" ──> ~/htdocs/<domain>/current/server.js
+HTTPS ──> CloudPanel nginx ──> 127.0.0.1:7813 ──> pm2 "wsv-website" ──> ~/htdocs/wsv.ultrafast.work/current/server.js
 ```
 
 ### Server layout
 
 ```
-~/htdocs/<domain>/                       CloudPanel site folder
+~/htdocs/wsv.ultrafast.work/             CloudPanel site folder
   .env                                   settings (mode 600), linked into every release
   repo.git/                              bare repository; each deploy fetches the tag into it
   releases/
@@ -93,7 +93,7 @@ The `release` skill does steps 1–4; the `deploy` skill also does step 5 and th
 **Fast: switch back to the previous release.** It is still on disk; nothing is rebuilt. As the site user:
 
 ```bash
-site=~/htdocs/<domain>
+site=~/htdocs/wsv.ultrafast.work
 cd "$site"
 ls -1 releases                         # newest last; pick the one before current
 readlink current                       # the bad one
@@ -113,7 +113,7 @@ Do this once per server, in order. The site runs under **its own CloudPanel site
 ### 4.1 CloudPanel site, DNS, certificate
 
 1. **Sites → Add Site → Create a Node.js Site**: the domain, the newest Node.js version offered (pm2 uses the nvm version from 4.6 instead), **App Port `7813`**. Note the **site user** and its password.
-2. **DNS**: an `A` record `<domain>` → the VPS IP. Check from the PC: `Resolve-DnsName <domain>`.
+2. **DNS**: an `A` record `wsv.ultrafast.work` → the VPS IP. Check from the PC: `Resolve-DnsName wsv.ultrafast.work`.
 3. **SSL/TLS → Actions → New Let's Encrypt Certificate**, once DNS resolves.
 4. No database and no vhost change.
 
@@ -127,7 +127,7 @@ ss -ltn | grep -c ':7813 '
 Check the certificate from the PC before the first tag (502 is fine: nothing listens yet):
 
 ```powershell
-curl.exe -sS -o NUL -w "%{http_code}`n" https://<domain>/
+curl.exe -sS -o NUL -w "%{http_code}`n" https://wsv.ultrafast.work/
 ```
 
 ### 4.2 SSH key for GitHub Actions
@@ -183,7 +183,7 @@ git config --global user.email "<id>+<username>@users.noreply.github.com"
 git clone https://github.com/ultrafastwork/wsv-website.git ~/wsv-website-src
 ```
 
-Never `git init`, clone or pull inside `~/htdocs/<domain>`: the deploy owns that folder, and pm2 runs `current`, not a checkout. If CloudPanel left a `.git` folder there, remove it. A manual pull never updates the live site; a tag does ([2](#2-release-a-new-version)).
+Never `git init`, clone or pull inside `~/htdocs/wsv.ultrafast.work`: the deploy owns that folder, and pm2 runs `current`, not a checkout. If CloudPanel left a `.git` folder there, remove it. A manual pull never updates the live site; a tag does ([2](#2-release-a-new-version)).
 
 > ⚠️ Don't add a `url.<…>.insteadOf` rule to the global git config: it would rewrite the deploy's HTTPS fetch.
 
@@ -204,9 +204,9 @@ Both stay empty for now: the site stores no data, and nothing in the app or the 
 As the site user. It must exist **before** the first deploy, because `VITE_SITE_URL` is baked in at build time:
 
 ```bash
-cd ~/htdocs/<domain>
+cd ~/htdocs/wsv.ultrafast.work
 cat > .env <<EOF
-VITE_SITE_URL=https://<domain>
+VITE_SITE_URL=https://wsv.ultrafast.work
 DATA_DIR=$HOME/wsv-website-data
 BACKUP_DIR=$HOME/wsv-website-data/backups
 EOF
@@ -269,12 +269,12 @@ The code needs a repository with `main` pushed, and Actions enabled (Settings �
 | Secret   | `SSH_HOST`     | VPS IP or hostname                                   |
 | Secret   | `SSH_USERNAME` | This site's CloudPanel site user                     |
 | Secret   | `SSH_KEY`      | Private key incl. `BEGIN`/`END` lines (4.2)          |
-| Variable | `SITE_DOMAIN`  | `<domain>`, without `https://`. Also the folder name in `~/htdocs/` |
+| Variable | `SITE_DOMAIN`  | `wsv.ultrafast.work`, without `https://`. Also the folder name in `~/htdocs/` |
 
 ```powershell
 gh secret set SSH_HOST --repo ultrafastwork/wsv-website        # prompts for the value
 gh secret set SSH_USERNAME --repo ultrafastwork/wsv-website
-gh variable set SITE_DOMAIN --repo ultrafastwork/wsv-website
+gh variable set SITE_DOMAIN --body wsv.ultrafast.work --repo ultrafastwork/wsv-website
 ```
 
 For an SSH port other than `22`, add `port:` to the `appleboy/ssh-action` step.
@@ -286,12 +286,12 @@ Push the first tag ([2](#2-release-a-new-version)). Then on the VPS:
 ```bash
 source ~/.nvm/nvm.sh && nvm use 26.15.1
 pm2 ls                                             # wsv-website → online
-pm2 describe wsv-website | grep 'script path'      # …/htdocs/<domain>/current/server.js
-cat ~/htdocs/<domain>/current/REVISION
+pm2 describe wsv-website | grep 'script path'      # …/htdocs/wsv.ultrafast.work/current/server.js
+cat ~/htdocs/wsv.ultrafast.work/current/REVISION
 curl -fsS http://127.0.0.1:7813/api/health         # {"data":{"status":"ok"}}
 ```
 
-Script path not `…/current/server.js`? `cd ~/htdocs/<domain>/current && pnpm pm2:fresh`.
+Script path not `…/current/server.js`? `cd ~/htdocs/wsv.ultrafast.work/current && pnpm pm2:fresh`.
 
 ---
 
@@ -337,12 +337,12 @@ CI rehearses this on every push to `main` (`scripts/deploy/rehearsal.sh`: two re
 Read-only; a session can run them from the PC once the site is deployed:
 
 ```powershell
-curl.exe -fsS https://<domain>/api/health                                                   # {"data":{"status":"ok"}}
-curl.exe -sI http://<domain>/ | Select-String -Pattern '^(HTTP|Location)'                    # 301 → https://
-curl.exe -s https://<domain>/ | Select-String -Pattern 'rel="canonical"[^>]+' | ForEach-Object { $_.Matches.Value }
-curl.exe -s https://<domain>/robots.txt                                                      # Sitemap: https://<domain>/sitemap.xml
-curl.exe -s -o NUL -w "%{http_code}`n" https://<domain>/no-such-page                         # 404
-curl.exe -sI https://<domain>/ | Select-String content-security-policy
+curl.exe -fsS https://wsv.ultrafast.work/api/health                                                   # {"data":{"status":"ok"}}
+curl.exe -sI http://wsv.ultrafast.work/ | Select-String -Pattern '^(HTTP|Location)'                    # 301 → https://
+curl.exe -s https://wsv.ultrafast.work/ | Select-String -Pattern 'rel="canonical"[^>]+' | ForEach-Object { $_.Matches.Value }
+curl.exe -s https://wsv.ultrafast.work/robots.txt                                                      # Sitemap: https://wsv.ultrafast.work/sitemap.xml
+curl.exe -s -o NUL -w "%{http_code}`n" https://wsv.ultrafast.work/no-such-page                         # 404
+curl.exe -sI https://wsv.ultrafast.work/ | Select-String content-security-policy
 ```
 
 Yours: submit the sitemap in Google Search Console, and check that the app comes back after a crash and a reboot.

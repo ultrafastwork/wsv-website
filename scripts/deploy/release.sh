@@ -8,7 +8,7 @@
 # runs it against a throwaway layout. Guide:
 # .agents/docs/deployments/Deployment-&-Git-Workflow.md.
 #
-# Layout ($WSV_WEBSITE_HOME, the CloudPanel site folder ~/htdocs/<domain>):
+# Layout ($WSV_WEBSITE_HOME, the CloudPanel site folder ~/htdocs/wsv.ultrafast.work):
 #   repo.git/                    bare repository; the deploy fetches into it
 #   releases/<time>-<commit>/    one folder per release: code, node_modules, dist
 #   current -> releases/...      what pm2 runs
@@ -22,7 +22,7 @@
 set -euo pipefail
 
 ref="${1:?usage: release.sh <git ref>}"
-home="${WSV_WEBSITE_HOME:?set it to the CloudPanel site folder, ~/htdocs/<domain>}"
+home="${WSV_WEBSITE_HOME:?set it to the CloudPanel site folder, ~/htdocs/wsv.ultrafast.work}"
 repo="$home/repo.git"
 releases="$home/releases"
 current="$home/current"

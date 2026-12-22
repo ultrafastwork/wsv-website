@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The repository VARIABLE SITE_DOMAIN (not a secret), e.g. example.com.
+  # The repository VARIABLE SITE_DOMAIN (not a secret): wsv.ultrafast.work.
   SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
   PUBLIC_URL: https://${{ vars.SITE_DOMAIN }}
 
