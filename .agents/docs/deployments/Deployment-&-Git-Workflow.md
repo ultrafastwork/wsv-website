@@ -110,7 +110,7 @@ Do this once per server, in order. The site runs under **its own CloudPanel site
 
 ### 4.1 CloudPanel site, DNS, certificate
 
-1. **Sites → Add Site → Create a Node.js Site**: the domain, the newest Node.js version offered (pm2 uses the nvm version from 4.4 instead), **App Port `7813`**. Note the **site user** and its password.
+1. **Sites → Add Site → Create a Node.js Site**: the domain, the newest Node.js version offered (pm2 uses the nvm version from 4.5 instead), **App Port `7813`**. Note the **site user** and its password.
 2. **DNS**: an `A` record `<domain>` → the VPS IP. Check from the PC: `Resolve-DnsName <domain>`.
 3. **SSL/TLS → Actions → New Let's Encrypt Certificate**, once DNS resolves.
 4. No database and no vhost change.
@@ -149,7 +149,43 @@ Get-Content $HOME\.ssh\wsv-website-deploy-key -Raw | gh secret set SSH_KEY --rep
 Remove-Item $HOME\.ssh\wsv-website-deploy-key, $HOME\.ssh\wsv-website-deploy-key.pub
 ```
 
-### 4.3 `.env`
+### 4.3 Git on the VPS
+
+From here on, work on the VPS as the **site user** (`ssh <site-user>@<vps>`).
+
+**Check git** (any 2.x; the deploy uses `git init --bare`, `fetch` and `archive`, plus `tar` and `curl`):
+
+```bash
+git --version && tar --version | head -1 && curl --version | head -1
+```
+
+Not found? As root: `apt update && apt install -y git` (the site user has no `sudo`).
+
+**Check the git identity** (a new site user has none):
+
+```bash
+git config --global --get user.name
+git config --global --get user.email
+```
+
+If either is empty, set it to your name and your GitHub no-reply address (GitHub → Settings → Emails; the same values as for the other site users). Deploys never commit, but any commit you make by hand on the server needs an identity.
+
+```bash
+git config --global user.name "<your name>"
+git config --global user.email "<id>+<username>@users.noreply.github.com"
+```
+
+**Pull by hand (optional).** Clone **outside the site folder**. The repository is public, so this needs no SSH key or token:
+
+```bash
+git clone https://github.com/ultrafastwork/wsv-website.git ~/wsv-website-src
+```
+
+Never `git init`, clone or pull inside `~/htdocs/<domain>`: the deploy owns that folder, and pm2 runs `current`, not a checkout. If CloudPanel left a `.git` folder there, remove it. A manual pull never updates the live site; a tag does ([2](#2-release-a-new-version)).
+
+> ⚠️ Don't add a `url.<…>.insteadOf` rule to the global git config: it would rewrite the deploy's HTTPS fetch.
+
+### 4.4 `.env`
 
 As the site user. It must exist **before** the first deploy, because `VITE_SITE_URL` is baked in at build time:
 
@@ -159,17 +195,15 @@ echo 'VITE_SITE_URL=https://<domain>' > .env     # no trailing slash
 chmod 600 .env
 ```
 
-Don't add `PORT`, `HOST` or `NODE_ENV`: `ecosystem.config.cjs` sets them. Leave CloudPanel's placeholder files; remove a `.git` folder if one is there.
+Don't add `PORT`, `HOST` or `NODE_ENV`: `ecosystem.config.cjs` sets them. Leave CloudPanel's placeholder files.
 
 > ⚠️ Changing `VITE_SITE_URL` later needs a **new release**. A pm2 restart is not enough.
 
-### 4.4 Node, pnpm and pm2
+### 4.5 Node, pnpm and pm2
 
 As the site user, no `sudo`:
 
 ```bash
-git --version && tar --version | head -1 && curl --version | head -1
-
 ls ~/.nvm/nvm.sh && source ~/.nvm/nvm.sh && nvm --version
 # missing? curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash && source ~/.nvm/nvm.sh
 
@@ -187,7 +221,7 @@ bash -c 'source ~/.nvm/nvm.sh && nvm use 26.15.1 >/dev/null && export PNPM_HOME=
 
 > ⚠️ Don't set `NODE_ENV=production` in the site user's shell: the build needs dev dependencies.
 
-### 4.5 Start pm2 on boot
+### 4.6 Start pm2 on boot
 
 ```bash
 # site user: print the command for root
@@ -203,11 +237,11 @@ systemctl is-enabled pm2-$(whoami)    # enabled
 pm2 install pm2-logrotate && pm2 set pm2-logrotate:max_size 10M && pm2 set pm2-logrotate:retain 14
 ```
 
-### 4.6 GitHub repository
+### 4.7 GitHub repository
 
 The code needs a repository with `main` pushed, and Actions enabled (Settings → Actions → General).
 
-### 4.7 GitHub secrets and variable
+### 4.8 GitHub secrets and variable
 
 | Kind     | Name           | Value                                                |
 | -------- | -------------- | ---------------------------------------------------- |
@@ -224,7 +258,7 @@ gh variable set SITE_DOMAIN --repo ultrafastwork/wsv-website
 
 For an SSH port other than `22`, add `port:` to the `appleboy/ssh-action` step.
 
-### 4.8 First deploy
+### 4.9 First deploy
 
 Push the first tag ([2](#2-release-a-new-version)). Then on the VPS:
 
@@ -271,7 +305,7 @@ CI rehearses this on every push to `main` (`scripts/deploy/rehearsal.sh`: two re
 - **No canonical URL in the page source?** `VITE_SITE_URL` was missing from `.env` when the release was built. Fix `.env`, release again.
 - **An old wsv version on the site?** GitHub did not answer (`pm2 logs wsv-website | grep '\[releases\]'`). The site keeps the last known release, and the download still works.
 - **Self-signed certificate on the first deploy**: issue Let's Encrypt (4.1), then **Re-run failed jobs**. Don't push a new tag for it.
-- **Changing the Node version**: update `NODE_VERSION` in `deploy.yml` and both `node-version` lines in `ci.yml`. **Before pushing the tag**, as the site user: `nvm install <version> && nvm alias default <version> && npm install -g pm2`. Afterwards `pm2 update` and redo 4.5.
+- **Changing the Node version**: update `NODE_VERSION` in `deploy.yml` and both `node-version` lines in `ci.yml`. **Before pushing the tag**, as the site user: `nvm install <version> && nvm alias default <version> && npm install -g pm2`. Afterwards `pm2 update` and redo 4.6.
 - **Deleting the CloudPanel site deletes the site user's whole home.** Nothing here is irreplaceable: `.env` holds one public URL.
 - **Port 7813 on the PC too.** `pnpm dev` stops if it is taken (`strictPort`); free it rather than changing it.
 
