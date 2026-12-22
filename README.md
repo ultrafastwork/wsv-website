@@ -2,6 +2,8 @@
 
 The website of [wsv](https://github.com/ultrafastwork/wsv), a local web server manager for Windows 11: Nginx, PHP, MySQL and WordPress sites from a fast command line or a native desktop app.
 
+Live at <https://wsv.ultrafast.work>.
+
 Server-rendered with SolidJS 2 (start mode of `@solidjs/vite-plugin`, not SolidStart) and Tailwind CSS v4. No database, no sign-in.
 
 ## Setup
