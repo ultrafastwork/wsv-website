@@ -1,6 +1,6 @@
 # Deploy a release: push a tag vX.Y.Z that is on main.
 # Guide: .agents/docs/deployments/Deployment-&-Git-Workflow.md. Needs the repository secrets SSH_HOST,
-# SSH_USERNAME, and SSH_KEY, the repository variable SITE_DOMAIN, and the
+# SSH_USERNAME, and SSH_KEY, and the
 # one-time server setup in the guide.
 name: Deploy
 
@@ -17,9 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The repository VARIABLE SITE_DOMAIN (not a secret): wsv.ultrafast.work.
-  SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
-  PUBLIC_URL: https://${{ vars.SITE_DOMAIN }}
+  PUBLIC_URL: https://wsv.ultrafast.work
 
 jobs:
   verify-main:
@@ -54,10 +52,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: SITE_DOMAIN is set
-        run: |
-          [ -n "$SITE_DOMAIN" ] || { echo "ERROR: set the repository variable SITE_DOMAIN (guide 4.9)."; exit 1; }
-
       # Before touching the server. With CloudPanel's self-signed placeholder
       # certificate the server would build and switch to the release, and only
       # the public checks after it would fail. Any HTTP
@@ -80,12 +74,11 @@ jobs:
           # server. (The organization disables deploy keys.)
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_REF: ${{ github.ref_name }}
-          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          envs: GH_TOKEN,DEPLOY_REF,SITE_DOMAIN
+          envs: GH_TOKEN,DEPLOY_REF
           # No script_stop: it rewrites the script line by line. The first
           # line stops on any error instead (the site user's shell is bash).
           script: |
@@ -99,7 +92,7 @@ jobs:
 
             # The CloudPanel site folder, as in the other apps on this VPS. It holds
             # repo.git, releases/, current, and .env.
-            home="$HOME/htdocs/$SITE_DOMAIN"
+            home="$HOME/htdocs/wsv.ultrafast.work"
             export WSV_WEBSITE_HOME="$home"
             [ -d "$home" ] || { echo "Missing $home: create the CloudPanel site first (guide 4.1)."; exit 1; }
             [ -d "$home/repo.git" ] || git init --quiet --bare "$home/repo.git"

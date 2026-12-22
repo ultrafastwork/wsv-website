@@ -262,20 +262,20 @@ pm2 install pm2-logrotate && pm2 set pm2-logrotate:max_size 10M && pm2 set pm2-l
 
 The code needs a repository with `main` pushed, and Actions enabled (Settings → Actions → General).
 
-### 4.9 GitHub secrets and variable
+### 4.9 GitHub secrets
 
 | Kind     | Name           | Value                                                |
 | -------- | -------------- | ---------------------------------------------------- |
 | Secret   | `SSH_HOST`     | VPS IP or hostname                                   |
 | Secret   | `SSH_USERNAME` | This site's CloudPanel site user                     |
 | Secret   | `SSH_KEY`      | Private key incl. `BEGIN`/`END` lines (4.2)          |
-| Variable | `SITE_DOMAIN`  | `wsv.ultrafast.work`, without `https://`. Also the folder name in `~/htdocs/` |
 
 ```powershell
 gh secret set SSH_HOST --repo ultrafastwork/wsv-website        # prompts for the value
 gh secret set SSH_USERNAME --repo ultrafastwork/wsv-website
-gh variable set SITE_DOMAIN --body wsv.ultrafast.work --repo ultrafastwork/wsv-website
 ```
+
+The domain is not a setting: it is written in `deploy.yml` (`PUBLIC_URL` and the site folder).
 
 For an SSH port other than `22`, add `port:` to the `appleboy/ssh-action` step.
 
@@ -301,7 +301,7 @@ Script path not `…/current/server.js`? `cd ~/htdocs/wsv.ultrafast.work/current
 git push origin vX.Y.Z → GitHub Actions (.github/workflows/deploy.yml)
   job 1  verify-main   is the tagged commit on origin/main?           no → abort
   job 2  checks        .github/workflows/ci.yml on the tag             fail → abort
-  job 3  deploy        SITE_DOMAIN set, public certificate trusted?    no → abort, server untouched
+  job 3  deploy        public certificate trusted?                     no → abort, server untouched
                        SSH into the VPS as the site user
          → load Node via nvm; standalone pnpm on PATH
          → git fetch main + tags into repo.git   (job GITHUB_TOKEN, then unset)
