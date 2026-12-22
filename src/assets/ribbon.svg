@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="800" viewBox="0 0 1600 800">
+<!-- The ribbon of the brand mark, at the mark's own angle. -->
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5bf8bd"/><stop offset=".55" stop-color="#22c987"/><stop offset="1" stop-color="#087a4d"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#26eb9c"/><stop offset=".55" stop-color="#14a068"/><stop offset="1" stop-color="#04613c"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0f9a62"/><stop offset="1" stop-color="#03402a"/></linearGradient>
+<linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0a7a4d"/><stop offset="1" stop-color="#022e1e"/></linearGradient>
+<g id="f">
+<path fill="url(#c)" d="M320 800h125L765 0H640z"/><path fill="url(#d)" d="M445 800h125L890 0H765z"/>
+<path fill="#01160e" opacity=".55" d="M445 487.500 570 800l35-88-125-312zM640 0l-30 75 125 312 30-75z"/>
+<path fill="url(#a)" d="M0 0h125l320 800H320z"/><path fill="url(#b)" d="M125 0h125l320 800H445z"/>
+</g>
+</defs>
+<path fill="#02281a" d="M0 0h1600v800H0z"/>
+<use href="#f" x="-520"/><use href="#f" x="120"/><use href="#f" x="760"/><use href="#f" x="1400"/>
+</svg>

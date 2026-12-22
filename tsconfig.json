@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src",
+    "tests",
+    "env.ts",
+    "solid-env.d.ts",
+    "file-routes.d.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "oxlint.config.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,104 @@
+# Linux check: clean install, lint, test, build, then start the built server
+# and check its pages, and rehearse a deploy on the runner. No secrets, no
+# SSH. The deploy workflow calls this file before it deploys a tag.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          # The server's version: NODE_VERSION in deploy.yml.
+          node-version: 26.15.1
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm lint:solid
+      - run: pnpm test
+
+      - run: pnpm build
+        env:
+          VITE_SITE_URL: https://wsv.example.test
+
+      - name: Start the built server and check it
+        run: |
+          node server.js > server.log 2>&1 &
+          base=http://127.0.0.1:7813
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null "$base/api/health"; then break; fi
+            sleep 1
+          done
+          home=$(curl -fsS "$base/")
+          grep -q '<h1' <<< "$home"
+          grep -q 'rel="canonical" href="https://wsv.example.test/"' <<< "$home"
+          grep -q 'application/ld+json' <<< "$home"
+          curl -fsS "$base/robots.txt" | grep -q 'Sitemap: https://wsv.example.test/sitemap.xml'
+          curl -fsS "$base/sitemap.xml" | grep -q '<loc>https://wsv.example.test/</loc>'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/no-such-page")" = 404 ]
+
+      - name: Server log
+        if: always()
+        run: cat server.log || true
+
+  # scripts/deploy/release.sh with pm2 on a throwaway layout: two releases, a
+  # crash, a failing build that must leave the running release up, and
+  # pm2:fresh.
+  deploy-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          # The server's version: NODE_VERSION in deploy.yml.
+          node-version: 26.15.1
+          cache: pnpm
+
+      # pnpm 12 puts global binaries in $PNPM_HOME/bin.
+      - name: Install pm2
+        run: |
+          home="$HOME/.local/share/pnpm"
+          echo "PNPM_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
+          export PNPM_HOME="$home" PATH="$home/bin:$PATH"
+          pnpm add --global pm2@7.1.2
+          pm2 --version
+
+      - name: Rehearse deploys
+        env:
+          WSV_WEBSITE_HOME: ${{ runner.temp }}/home/htdocs/wsv.example.test
+        run: bash scripts/deploy/rehearsal.sh
+
+      - name: pm2 logs
+        if: always()
+        run: |
+          pm2 logs wsv-website --lines 100 --nostream || true
+          pm2 kill || true

@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@font-face {
+	font-family: "Funnel Display Variable";
+	src: url("@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2")
+		format("woff2-variations");
+	font-weight: 300 800;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Geist Variable";
+	src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+		format("woff2-variations");
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: "Geist Mono Variable";
+	src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2")
+		format("woff2-variations");
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+/*
+ * Every color of the site, named by its job. Components use only these names
+ * (bg-page, text-muted…): no raw hex, no Tailwind palette (removed below) and
+ * never a `dark:` modifier. Utilities compile to var(--color-…), so a color
+ * scheme is only a second set of values, with no change to the markup.
+ *
+ * To add light mode:
+ *   1. here, after @theme:
+ *        @media (prefers-color-scheme: light) {
+ *          :root { --color-page: #fff; … the "Theme" group … }
+ *        }
+ *   2. `color-scheme: light dark` in the base layer below;
+ *   3. in Document.tsx, a second theme-color meta with a `media` attribute.
+ */
+@theme {
+	--color-*: initial;
+
+	/* Theme: what a light scheme redefines. */
+	--color-page: #070707;
+	--color-panel: #0d0d0d;
+	--color-raised: #171717;
+	--color-ink: #ececec;
+	--color-muted: #a6a6a6;
+	--color-line: #242424;
+	--color-line-strong: #3a3a3a;
+	--color-accent: #26eb9c; /* emerald as text or a line; needs contrast on page */
+	--color-ok: #3ecf8e;
+	--color-selected: #07160f;
+	--color-selected-line: #1ecf89;
+	/* The section that stands out from the page: light on the dark site. */
+	--color-contrast: #eef3f0;
+	--color-contrast-card: #ffffff;
+	--color-contrast-ink: #0b1510;
+	--color-contrast-muted: #46534c;
+
+	/* Brand: the same in every scheme. */
+	--color-brand: #26eb9c;
+	--color-brand-hover: #5df5b9;
+	--color-on-brand: #03170e;
+	--color-band: #064a30;
+	--color-on-band: #ececec;
+	--color-art: #02281a;
+	--color-ribbon-1: #4cf4b5;
+	--color-ribbon-2: #2fe3a0;
+	--color-ribbon-3: #1ecf89;
+	--color-ribbon-4: #17b176;
+	--color-ribbon-5: #0f8f5f;
+
+	/* Screens: terminals and wsv's windows, always dark like the app. */
+	--color-screen: #0b0f0d;
+	--color-screen-chrome: #1d1d1d;
+	--color-screen-ink: #ececec;
+	--color-screen-muted: #a6b5ad;
+	--color-screen-line: #28332e;
+	--color-screen-edge: #3a3a3a;
+	--color-screen-accent: #26eb9c;
+	--color-screen-ok: #3ecf8e;
+	--color-screen-warn: #fbbf24;
+	--color-screen-bad: #fb7185;
+	--color-screen-menu: #2b2b2b;
+	--color-screen-menu-line: #4a4a4a;
+	--color-removed: #1d1012;
+	--color-removed-ink: #ffb3bf;
+	--color-removed-mark: #5a1f2b;
+	--color-added: #07160f;
+	--color-added-ink: #8ff5cb;
+	--color-added-mark: #0b4a31;
+
+	/* The example shop, a web page in a browser window. */
+	--color-paper: #ffffff;
+	--color-paper-chrome: #e9ebea;
+	--color-paper-ink: #1c1b19;
+	--color-paper-muted: #5d5a54;
+
+	--font-sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+	--font-display: "Funnel Display Variable", "Segoe UI", system-ui, sans-serif;
+	--font-mono: "Geist Mono Variable", Consolas, ui-monospace, monospace;
+
+	--text-hero: clamp(2.875rem, 6.9vw, 6rem);
+	--text-hero--line-height: 0.95;
+	--text-hero--letter-spacing: -0.035em;
+	--text-title: clamp(2.25rem, 4.4vw, 3.75rem);
+	--text-title--line-height: 1.02;
+	--text-title--letter-spacing: -0.035em;
+	--text-figure: clamp(6.875rem, 16vw, 14rem);
+	--text-figure--line-height: 0.8;
+	--text-figure--letter-spacing: -0.06em;
+
+	--shadow-window:
+		0 40px 80px -20px rgb(0 16 9 / 0.75), 0 12px 28px rgb(0 16 9 / 0.5);
+
+	--animate-flow: flow 1.1s linear infinite;
+	@keyframes flow {
+		to {
+			stroke-dashoffset: -28;
+		}
+	}
+}
+
+/* The page's column: 1240px of content and a gutter. */
+@utility column {
+	margin-inline: auto;
+	width: 100%;
+	max-width: 80.5rem;
+	padding-inline: 1.5rem;
+}
+
+@layer base {
+	:root {
+		color-scheme: dark;
+	}
+
+	/* Grid and flex children may shrink; long code scrolls in its own box. */
+	* {
+		min-width: 0;
+	}
+
+	body {
+		@apply overflow-x-clip bg-page font-sans text-[1.0625rem] leading-[1.55] text-ink antialiased;
+	}
+
+	h1,
+	h2 {
+		@apply font-display font-medium text-balance;
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+	}
+
+	/* Emerald would vanish on these grounds. */
+	.bg-contrast :focus-visible,
+	.bg-brand :focus-visible {
+		outline-color: currentcolor;
+	}
+}

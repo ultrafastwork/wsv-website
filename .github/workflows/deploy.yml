@@ -1,0 +1,157 @@
+# Deploy a release: push a tag vX.Y.Z that is on main.
+# Guide: .agents/docs/deployments/Deployment-&-Git-Workflow.md. Needs the repository secrets SSH_HOST,
+# SSH_USERNAME, and SSH_KEY, the repository variable SITE_DOMAIN, and the
+# one-time server setup in the guide.
+name: Deploy
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+env:
+  # The repository VARIABLE SITE_DOMAIN (not a secret), e.g. example.com.
+  SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+  PUBLIC_URL: https://${{ vars.SITE_DOMAIN }}
+
+jobs:
+  verify-main:
+    name: Verify tag is on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Ensure the tag points to a commit on main
+        run: |
+          git fetch --quiet origin main
+          tag_commit=$(git rev-list -n1 "$GITHUB_REF_NAME")
+          echo "Tag $GITHUB_REF_NAME points to $tag_commit"
+          if ! git merge-base --is-ancestor "$tag_commit" origin/main; then
+            echo "ERROR: $GITHUB_REF_NAME is not on origin/main. Deployment aborted."
+            exit 1
+          fi
+
+  # The same Linux checks and deploy rehearsal as every push to main, on the
+  # tagged commit.
+  checks:
+    name: Linux checks
+    needs: verify-main
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to the server
+    needs: [verify-main, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: SITE_DOMAIN is set
+        run: |
+          [ -n "$SITE_DOMAIN" ] || { echo "ERROR: set the repository variable SITE_DOMAIN (guide 4.7)."; exit 1; }
+
+      # Before touching the server. With CloudPanel's self-signed placeholder
+      # certificate the server would build and switch to the release, and only
+      # the public checks after it would fail. Any HTTP
+      # status passes here (502 before the first deploy); only TLS must work.
+      - name: The public certificate is trusted
+        run: |
+          host="${PUBLIC_URL#https://}"
+          echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 -noout -issuer -enddate || true
+          if ! curl -sS -m 20 -o /dev/null "$PUBLIC_URL/"; then
+            echo "ERROR: $PUBLIC_URL has no trusted certificate (CloudPanel's self-signed placeholder?)."
+            echo "Issue the Let's Encrypt certificate in CloudPanel (guide 4.1), then re-run this deploy."
+            exit 1
+          fi
+
+      - name: Build and switch on the server
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          # This job's own token: read-only, this repository only, expires
+          # when the job ends. Used for one fetch; nothing is stored on the
+          # server. (The organization disables deploy keys.)
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_REF: ${{ github.ref_name }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: GH_TOKEN,DEPLOY_REF,SITE_DOMAIN
+          # No script_stop: it rewrites the script line by line. The first
+          # line stops on any error instead (the site user's shell is bash).
+          script: |
+            set -euo pipefail
+            export NODE_VERSION=26.15.1
+            source ~/.nvm/nvm.sh
+            nvm use "$NODE_VERSION"
+            # Standalone pnpm; ~/.bashrc is not loaded in this shell.
+            export PNPM_HOME="$HOME/.local/share/pnpm"
+            export PATH="$PNPM_HOME:$PATH"
+
+            # The CloudPanel site folder, as in the other apps on this VPS. It holds
+            # repo.git, releases/, current, and .env.
+            home="$HOME/htdocs/$SITE_DOMAIN"
+            export WSV_WEBSITE_HOME="$home"
+            [ -d "$home" ] || { echo "Missing $home: create the CloudPanel site first (guide 4.1)."; exit 1; }
+            [ -d "$home/repo.git" ] || git init --quiet --bare "$home/repo.git"
+            # The token comes from the environment through a one-off
+            # credential helper: never in a URL, a command line, or a config.
+            helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+            git --git-dir="$home/repo.git" -c credential.helper= -c credential.helper="$helper" fetch --quiet --force --tags https://github.com/ultrafastwork/wsv-website.git "+refs/heads/main:refs/heads/main"
+            unset GH_TOKEN
+
+            # Run the release script from the tagged commit itself.
+            script="$(mktemp)"
+            git --git-dir="$home/repo.git" show "refs/tags/$DEPLOY_REF:scripts/deploy/release.sh" > "$script"
+            status=0
+            bash "$script" "refs/tags/$DEPLOY_REF" || status=$?
+            rm -f "$script"
+            exit "$status"
+
+      - name: Health check through the public URL
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "$PUBLIC_URL/api/health" | jq -e '.data.status == "ok"'; then exit 0; fi
+            sleep 3
+          done
+          echo "ERROR: $PUBLIC_URL/api/health did not answer."
+          exit 1
+
+      - name: HTTP redirects to HTTPS; the app port is closed
+        run: |
+          host="${PUBLIC_URL#https://}"
+          location=$(curl -s -o /dev/null -w '%{redirect_url}' "http://$host/api/health")
+          echo "http:// redirects to: $location"
+          case "$location" in https://*) ;; *) echo "ERROR: no HTTPS redirect"; exit 1 ;; esac
+          if curl -s -m 5 -o /dev/null "http://$host:7813/api/health"; then
+            echo "ERROR: port 7813 is reachable from outside."
+            exit 1
+          fi
+          echo "Port 7813 is not reachable from outside."
+
+      # The site folder is nginx's document root and holds .env, repo.git,
+      # and the releases. nginx must pass every path to the app, never serve
+      # these files itself.
+      - name: Site folder files are not served
+        run: |
+          check() {
+            body=$(curl -s -m 10 "$PUBLIC_URL$1" || true)
+            if printf '%s' "$body" | grep -q "$2"; then
+              echo "ERROR: $PUBLIC_URL$1 serves a file from the site folder."
+              exit 1
+            fi
+            echo "$1: not served"
+          }
+          check /.env 'VITE_SITE_URL='
+          check /repo.git/HEAD 'ref: refs/'
+          check /current/server.js 'dist/server/node.js'
+          check /current/ecosystem.config.cjs 'module.exports'

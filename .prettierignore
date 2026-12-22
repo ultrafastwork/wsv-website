@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+dist
+AGENTS.md
+.agent
+.agents
+.claude
+.cursor
+.gemini
+.github/skills
+file-routes.d.ts
+solid-env.d.ts

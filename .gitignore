@@ -1,0 +1,29 @@
+# Dependencies and build output
+node_modules
+dist
+*.tsbuildinfo
+
+# Environment
+.env
+.env*.local
+!.env.example
+
+# Agents: rules and skills live in .agents/ and .claude/ (committed).
+# pnpm also links package skills into these folders; not ours to keep.
+.agent
+.cursor
+.gemini
+.github/skills
+.claude/settings.json
+.claude/settings.local.json
+
+# Internal
+scratch
+.internal
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+*.log
