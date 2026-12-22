@@ -20,6 +20,8 @@ declare module 'virtual:solid-env/server' {
     ? O
     : string;
   const env: {
+    readonly "DATA_DIR": __Out<__Schema["server"]["DATA_DIR"]>;
+    readonly "BACKUP_DIR": __Out<__Schema["server"]["BACKUP_DIR"]>;
     readonly "VITE_SITE_URL": __Out<__Schema["client"]["VITE_SITE_URL"]>;
   };
   export { env };

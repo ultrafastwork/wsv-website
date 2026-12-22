@@ -50,7 +50,7 @@ HTTPS ──> CloudPanel nginx ──> 127.0.0.1:7813 ──> pm2 "wsv-website" 
 
 ```
 ~/htdocs/<domain>/                       CloudPanel site folder
-  .env                                   VITE_SITE_URL, linked into every release
+  .env                                   settings (mode 600), linked into every release
   repo.git/                              bare repository; each deploy fetches the tag into it
   releases/
     20270110T101500Z-<commit>/           code, node_modules, dist, REVISION
@@ -197,7 +197,7 @@ chmod 700 ~/wsv-website-data ~/wsv-website-data/backups
 ls -ld ~/wsv-website-data ~/wsv-website-data/backups     # drwx------ on both
 ```
 
-Both stay empty for now: the site stores no data, and nothing in the app or the deploy uses these folders. So there is no backup cron job either. When the site gets data of its own, keep it in `~/wsv-website-data`, and add a backup command and its cron job in the same change.
+Both stay empty for now: the site stores no data, and nothing in the app or the deploy uses these folders. `DATA_DIR` and `BACKUP_DIR` in `.env` point to them ([4.5](#45-env)). So there is no backup cron job either. When the site gets data of its own, keep it in `~/wsv-website-data`, and add a backup command and its cron job in the same change.
 
 ### 4.5 `.env`
 
@@ -205,9 +205,16 @@ As the site user. It must exist **before** the first deploy, because `VITE_SITE_
 
 ```bash
 cd ~/htdocs/<domain>
-echo 'VITE_SITE_URL=https://<domain>' > .env     # no trailing slash
+cat > .env <<EOF
+VITE_SITE_URL=https://<domain>
+DATA_DIR=$HOME/wsv-website-data
+BACKUP_DIR=$HOME/wsv-website-data/backups
+EOF
 chmod 600 .env
+cat .env     # no trailing slash on the URL; both paths start with /home/
 ```
+
+The shell fills in `$HOME` while writing the file. When editing `.env` by hand, write the full path: `~` and `$HOME` do not work inside it.
 
 Don't add `PORT`, `HOST` or `NODE_ENV`: `ecosystem.config.cjs` sets them. Leave CloudPanel's placeholder files.
 
@@ -320,7 +327,7 @@ CI rehearses this on every push to `main` (`scripts/deploy/rehearsal.sh`: two re
 - **An old wsv version on the site?** GitHub did not answer (`pm2 logs wsv-website | grep '\[releases\]'`). The site keeps the last known release, and the download still works.
 - **Self-signed certificate on the first deploy**: issue Let's Encrypt (4.1), then **Re-run failed jobs**. Don't push a new tag for it.
 - **Changing the Node version**: update `NODE_VERSION` in `deploy.yml` and both `node-version` lines in `ci.yml`. **Before pushing the tag**, as the site user: `nvm install <version> && nvm alias default <version> && npm install -g pm2`. Afterwards `pm2 update` and redo 4.7.
-- **Deleting the CloudPanel site deletes the site user's whole home.** That includes `~/wsv-website-data` and its backups. Nothing there is irreplaceable today (`.env` holds one public URL, the data folder is empty); once there is data, copy the backups off the server first.
+- **Deleting the CloudPanel site deletes the site user's whole home.** That includes `~/wsv-website-data` and its backups. Nothing there is irreplaceable today (`.env` holds one public URL and two paths, the data folder is empty); once there is data, copy the backups off the server first.
 - **Port 7813 on the PC too.** `pnpm dev` stops if it is taken (`strictPort`); free it rather than changing it.
 
 ---

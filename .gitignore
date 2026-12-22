@@ -8,6 +8,9 @@ dist
 .env*.local
 !.env.example
 
+# Local data and backups (DATA_DIR, BACKUP_DIR)
+.data
+
 # Agents: rules and skills live in .agents/ and .claude/ (committed).
 # pnpm also links package skills into these folders; not ours to keep.
 .agent
