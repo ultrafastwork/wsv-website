@@ -2,7 +2,7 @@
 
 How the wsv website goes from `main` to production, and how to set the server up from scratch.
 
-The flow: a VPS with CloudPanel and pm2, and tag-driven releases. This site is simpler: **no database, no migrations, no backups, no sign-in, no secrets in `.env`**.
+The flow: a VPS with CloudPanel and pm2, and tag-driven releases. This site is simpler: **no database, no migrations, no sign-in, no secrets in `.env`**. It has nothing to back up yet; the data and backup folders are created anyway, ready for when it does ([4.4](#44-data-and-backup-folders)).
 
 You do every server and GitHub-settings step yourself. Agent sessions never connect to the VPS; they change the code, the scripts and this guide, and they release (push a tag, which deploys) through the `release` and `deploy` skills in `.agents/skills/`.
 
@@ -55,6 +55,8 @@ HTTPS ──> CloudPanel nginx ──> 127.0.0.1:7813 ──> pm2 "wsv-website" 
   releases/
     20270110T101500Z-<commit>/           code, node_modules, dist, REVISION
   current -> releases/20270110T101500Z-<commit>    what pm2 runs
+~/wsv-website-data/                      mode 700, outside the site folder; empty for now
+  backups/                               mode 700
 ```
 
 The site folder is **not a git checkout**, and the app is **not rebuilt in place**. The deploy keeps the newest three releases plus the previous one.
@@ -110,7 +112,7 @@ Do this once per server, in order. The site runs under **its own CloudPanel site
 
 ### 4.1 CloudPanel site, DNS, certificate
 
-1. **Sites → Add Site → Create a Node.js Site**: the domain, the newest Node.js version offered (pm2 uses the nvm version from 4.5 instead), **App Port `7813`**. Note the **site user** and its password.
+1. **Sites → Add Site → Create a Node.js Site**: the domain, the newest Node.js version offered (pm2 uses the nvm version from 4.6 instead), **App Port `7813`**. Note the **site user** and its password.
 2. **DNS**: an `A` record `<domain>` → the VPS IP. Check from the PC: `Resolve-DnsName <domain>`.
 3. **SSL/TLS → Actions → New Let's Encrypt Certificate**, once DNS resolves.
 4. No database and no vhost change.
@@ -185,7 +187,19 @@ Never `git init`, clone or pull inside `~/htdocs/<domain>`: the deploy owns that
 
 > ⚠️ Don't add a `url.<…>.insteadOf` rule to the global git config: it would rewrite the deploy's HTTPS fetch.
 
-### 4.4 `.env`
+### 4.4 Data and backup folders
+
+As the site user, create them **outside** the site folder, so that deploys never touch them:
+
+```bash
+mkdir -p ~/wsv-website-data/backups
+chmod 700 ~/wsv-website-data ~/wsv-website-data/backups
+ls -ld ~/wsv-website-data ~/wsv-website-data/backups     # drwx------ on both
+```
+
+Both stay empty for now: the site stores no data, and nothing in the app or the deploy uses these folders. So there is no backup cron job either. When the site gets data of its own, keep it in `~/wsv-website-data`, and add a backup command and its cron job in the same change.
+
+### 4.5 `.env`
 
 As the site user. It must exist **before** the first deploy, because `VITE_SITE_URL` is baked in at build time:
 
@@ -199,7 +213,7 @@ Don't add `PORT`, `HOST` or `NODE_ENV`: `ecosystem.config.cjs` sets them. Leave 
 
 > ⚠️ Changing `VITE_SITE_URL` later needs a **new release**. A pm2 restart is not enough.
 
-### 4.5 Node, pnpm and pm2
+### 4.6 Node, pnpm and pm2
 
 As the site user, no `sudo`:
 
@@ -221,7 +235,7 @@ bash -c 'source ~/.nvm/nvm.sh && nvm use 26.15.1 >/dev/null && export PNPM_HOME=
 
 > ⚠️ Don't set `NODE_ENV=production` in the site user's shell: the build needs dev dependencies.
 
-### 4.6 Start pm2 on boot
+### 4.7 Start pm2 on boot
 
 ```bash
 # site user: print the command for root
@@ -237,11 +251,11 @@ systemctl is-enabled pm2-$(whoami)    # enabled
 pm2 install pm2-logrotate && pm2 set pm2-logrotate:max_size 10M && pm2 set pm2-logrotate:retain 14
 ```
 
-### 4.7 GitHub repository
+### 4.8 GitHub repository
 
 The code needs a repository with `main` pushed, and Actions enabled (Settings → Actions → General).
 
-### 4.8 GitHub secrets and variable
+### 4.9 GitHub secrets and variable
 
 | Kind     | Name           | Value                                                |
 | -------- | -------------- | ---------------------------------------------------- |
@@ -258,7 +272,7 @@ gh variable set SITE_DOMAIN --repo ultrafastwork/wsv-website
 
 For an SSH port other than `22`, add `port:` to the `appleboy/ssh-action` step.
 
-### 4.9 First deploy
+### 4.10 First deploy
 
 Push the first tag ([2](#2-release-a-new-version)). Then on the VPS:
 
@@ -305,8 +319,8 @@ CI rehearses this on every push to `main` (`scripts/deploy/rehearsal.sh`: two re
 - **No canonical URL in the page source?** `VITE_SITE_URL` was missing from `.env` when the release was built. Fix `.env`, release again.
 - **An old wsv version on the site?** GitHub did not answer (`pm2 logs wsv-website | grep '\[releases\]'`). The site keeps the last known release, and the download still works.
 - **Self-signed certificate on the first deploy**: issue Let's Encrypt (4.1), then **Re-run failed jobs**. Don't push a new tag for it.
-- **Changing the Node version**: update `NODE_VERSION` in `deploy.yml` and both `node-version` lines in `ci.yml`. **Before pushing the tag**, as the site user: `nvm install <version> && nvm alias default <version> && npm install -g pm2`. Afterwards `pm2 update` and redo 4.6.
-- **Deleting the CloudPanel site deletes the site user's whole home.** Nothing here is irreplaceable: `.env` holds one public URL.
+- **Changing the Node version**: update `NODE_VERSION` in `deploy.yml` and both `node-version` lines in `ci.yml`. **Before pushing the tag**, as the site user: `nvm install <version> && nvm alias default <version> && npm install -g pm2`. Afterwards `pm2 update` and redo 4.7.
+- **Deleting the CloudPanel site deletes the site user's whole home.** That includes `~/wsv-website-data` and its backups. Nothing there is irreplaceable today (`.env` holds one public URL, the data folder is empty); once there is data, copy the backups off the server first.
 - **Port 7813 on the PC too.** `pnpm dev` stops if it is taken (`strictPort`); free it rather than changing it.
 
 ---

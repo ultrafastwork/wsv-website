@@ -56,7 +56,7 @@ jobs:
     steps:
       - name: SITE_DOMAIN is set
         run: |
-          [ -n "$SITE_DOMAIN" ] || { echo "ERROR: set the repository variable SITE_DOMAIN (guide 4.8)."; exit 1; }
+          [ -n "$SITE_DOMAIN" ] || { echo "ERROR: set the repository variable SITE_DOMAIN (guide 4.9)."; exit 1; }
 
       # Before touching the server. With CloudPanel's self-signed placeholder
       # certificate the server would build and switch to the release, and only
